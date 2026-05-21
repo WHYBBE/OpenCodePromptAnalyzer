@@ -1,8 +1,8 @@
 ﻿using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
-using System.Windows.Controls;
 using PromptAnalyzer.Models;
 using PromptAnalyzer.Services;
 
@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     LlmService _llm = new();
     CancellationTokenSource? _translateCts;
     string _currentOriginalContent = "";
+    I18N _i18n = new();
 
     public MainWindow()
     {
@@ -45,7 +46,7 @@ public partial class MainWindow : Window
         LoadCommits();
         LoadLlmConfig();
 
-        StatusText.Text = $"Repository: {_git.GetCurrentBranch()} | {_allPrompts.Count} prompt files";
+        StatusText.Text = $"{_i18n["Ready"]} | {_git.GetCurrentBranch()} | {_allPrompts.Count} prompt files";
     }
 
     string? FindRepoPath()
@@ -72,7 +73,6 @@ public partial class MainWindow : Window
         _allPrompts = [.. _loader.LoadSessionPrompts(), .. _loader.LoadAgentPrompts()];
         var gen = _loader.LoadGeneratePrompt();
         if (gen != null) _allPrompts.Add(gen);
-
         PromptFileList.ItemsSource = _allPrompts;
         UpdateStats();
     }
@@ -132,27 +132,87 @@ public partial class MainWindow : Window
         ModelBox.Text = _llm.Config.Model;
         if (!string.IsNullOrEmpty(_llm.Config.ApiKey))
             ApiKeyBox.Password = _llm.Config.ApiKey;
-        TargetLangCombo.SelectedItem = TargetLangCombo.Items.Cast<System.Windows.Controls.ComboBoxItem>()
+        TargetLangCombo.SelectedItem = TargetLangCombo.Items.Cast<ComboBoxItem>()
             .FirstOrDefault(i => i.Content.ToString() == _llm.Config.TargetLanguage)
             ?? TargetLangCombo.Items[0];
+        ThemeSelector.SelectedItem = ThemeSelector.Items.Cast<ComboBoxItem>()
+            .FirstOrDefault(i => i.Content.ToString() == _llm.Config.Theme)
+            ?? ThemeSelector.Items[0];
+        UiLangCombo.SelectedItem = UiLangCombo.Items.Cast<ComboBoxItem>()
+            .FirstOrDefault(i => i.Content.ToString() == (_llm.Config.UiLanguage == "ZH" ? "中文" : "English"))
+            ?? UiLangCombo.Items[0];
+        ApplyTheme(_llm.Config.Theme);
+        _i18n.Current = _llm.Config.UiLanguage == "ZH" ? I18N.Lang.ZH : I18N.Lang.EN;
+        ApplyLanguage();
     }
 
     void SaveLlmConfig()
     {
+        if (_llm == null) return;
         _llm.Config.Endpoint = EndpointBox.Text.Trim();
         _llm.Config.ApiKey = ApiKeyBox.Password;
         _llm.Config.Model = ModelBox.Text.Trim();
-        _llm.Config.TargetLanguage = (TargetLangCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content.ToString() ?? "Chinese";
+        _llm.Config.TargetLanguage = (TargetLangCombo.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "Chinese";
+        _llm.Config.Theme = (ThemeSelector.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "System";
+        _llm.Config.UiLanguage = (UiLangCombo.SelectedItem as ComboBoxItem)?.Content.ToString() == "中文" ? "ZH" : "EN";
         _llm.SaveConfig();
+    }
+
+    void ApplyTheme(string theme)
+    {
+        Application.Current.ThemeMode = theme switch
+        {
+            "Light" => ThemeMode.Light,
+            "Dark" => ThemeMode.Dark,
+            _ => ThemeMode.System
+        };
+    }
+
+    void ApplyLanguage()
+    {
+        var t = _i18n;
+        AppTitle.Text = t["App.Title"];
+        NavPrompts.Text = t["Nav.Prompts"];
+        NavMapping.Text = t["Nav.Mapping"];
+        NavAgents.Text = t["Nav.Agents"];
+        NavTimeline.Text = t["Nav.Timeline"];
+        NavDiff.Text = t["Nav.Diff"];
+        NavSettings.Text = t["Nav.Settings"];
+        StatsTitle.Text = t["Stats.Title"];
+        PromptFilesTitle.Text = t["Prompt.FilesTitle"];
+        CompareLabel.Text = t["Prompt.Compare"];
+        TranslateLabel.Text = t["Prompt.Translate"];
+        StopLabel.Text = t["Prompt.Stop"];
+        OriginalLabel.Text = t["Prompt.Original"];
+        TranslatedLabel.Text = t["Prompt.Translated"];
+        MappingTitle.Text = t["Mapping.Title"];
+        MappingDesc.Text = t["Mapping.Desc"];
+        MappingLogicTitle.Text = t["Mapping.LogicTitle"];
+        AgentsTitle.Text = t["Agents.Title"];
+        AgentsDesc.Text = t["Agents.Desc"];
+        TimelineTitle.Text = t["Timeline.Title"];
+        DiffCompareLabel.Text = t["Diff.Compare"];
+        SettingsLlmTitle.Text = t["Settings.LlmTitle"];
+        SettingsLlmDesc.Text = t["Settings.LlmDesc"];
+        SettingsEndpointLabel.Text = t["Settings.Endpoint"];
+        SettingsApiKeyLabel.Text = t["Settings.ApiKey"];
+        SettingsModelLabel.Text = t["Settings.Model"];
+        SettingsTargetLangLabel.Text = t["Settings.TargetLang"];
+        SettingsThemeLabel.Text = t["Settings.Theme"];
+        SettingsLangLabel.Text = t["Settings.Language"];
+        SaveConfigLabel.Text = t["Settings.Save"];
+        TestConnLabel.Text = t["Settings.TestConn"];
+        UpdateStats();
     }
 
     void UpdateStats()
     {
+        var t = _i18n;
         var sessionCount = _allPrompts.Count(p => p.Category == "Session");
         var agentCount = _allPrompts.Count(p => p.Category == "Agent");
         var totalLines = _allPrompts.Sum(p => p.LineCount);
         var totalChars = _allPrompts.Sum(p => p.CharCount);
-        StatsText.Text = $"Session prompts: {sessionCount}\nAgent prompts: {agentCount}\nTotal lines: {totalLines:N0}\nTotal chars: {totalChars:N0}";
+        StatsText.Text = $"{t["Stats.Session"]}: {sessionCount}\n{t["Stats.Agent"]}: {agentCount}\n{t["Stats.Lines"]}: {totalLines:N0}\n{t["Stats.Chars"]}: {totalChars:N0}";
     }
 
     bool _initialized;
@@ -168,7 +228,7 @@ public partial class MainWindow : Window
         PanelSettings.Visibility = TabSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    void PromptFileList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    void PromptFileList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (PromptFileList.SelectedItem is not PromptFile file) return;
         _currentOriginalContent = file.Content;
@@ -195,15 +255,13 @@ public partial class MainWindow : Window
         }
     }
 
-    void CommitList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    void CommitList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (CommitList.SelectedItem is not GitCommit commit || _git == null) return;
         CommitDetailTitle.Text = $"[{commit.ShortHash}] {commit.Message}";
-
         if (_commits.Count < 2) return;
         var prevIndex = _commits.IndexOf(commit) + 1;
         if (prevIndex >= _commits.Count) return;
-
         var prevCommit = _commits[prevIndex];
         var changes = _git.GetChangedFiles(prevCommit.Hash, commit.Hash);
         ChangedFilesList.ItemsSource = changes;
@@ -262,9 +320,8 @@ public partial class MainWindow : Window
 
         TranslateButton.IsEnabled = false;
         StopTranslateButton.Visibility = Visibility.Visible;
-        StatusText.Text = $"Translating {file.Name}...";
+        StatusText.Text = $"{_i18n["Translating"]} {file.Name}...";
 
-        var sb = new System.Text.StringBuilder();
         var progress = new Progress<string>(text =>
         {
             Dispatcher.Invoke(() =>
@@ -282,15 +339,15 @@ public partial class MainWindow : Window
             PromptContentBox.Text = result;
             CompareToggle.IsEnabled = true;
             OriginalContentBox.Text = _currentOriginalContent;
-            StatusText.Text = $"Translation complete: {file.Name}";
+            StatusText.Text = $"{_i18n["TranslateComplete"]} {file.Name}";
         }
         catch (OperationCanceledException)
         {
-            StatusText.Text = "Translation cancelled";
+            StatusText.Text = _i18n["TranslateCancelled"];
         }
         catch (Exception ex)
         {
-            StatusText.Text = $"Translation error: {ex.Message}";
+            StatusText.Text = $"{_i18n["TranslateError"]} {ex.Message}";
         }
         finally
         {
@@ -302,42 +359,45 @@ public partial class MainWindow : Window
     void StopTranslateButton_Click(object sender, RoutedEventArgs e)
     {
         _translateCts?.Cancel();
-        StatusText.Text = "Translation cancelled";
+        StatusText.Text = _i18n["TranslateCancelled"];
     }
 
     void SaveConfigButton_Click(object sender, RoutedEventArgs e)
     {
         SaveLlmConfig();
-        ConfigStatusText.Text = "Configuration saved.";
+        ConfigStatusText.Text = _i18n["Settings.Saved"];
     }
 
     async void TestConnectionButton_Click(object sender, RoutedEventArgs e)
     {
         SaveLlmConfig();
-
-        ConfigStatusText.Text = "Testing connection...";
-
+        ConfigStatusText.Text = _i18n["Settings.Testing"];
         try
         {
             var progress = new Progress<string>();
             var result = await _llm.TranslateAsync("Hello, world!", "test", progress);
-            ConfigStatusText.Text = $"Connection OK. Response: {(result.Length > 100 ? result[..100] + "..." : result)}";
+            ConfigStatusText.Text = $"{_i18n["Settings.ConnOk"]} {(result.Length > 100 ? result[..100] + "..." : result)}";
         }
         catch (Exception ex)
         {
-            ConfigStatusText.Text = $"Connection failed: {ex.Message}";
+            ConfigStatusText.Text = $"{_i18n["Settings.ConnFail"]} {ex.Message}";
         }
     }
 
-    void ThemeSelector_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    void ThemeSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ThemeSelector.SelectedItem is not System.Windows.Controls.ComboBoxItem item) return;
-        Application.Current.ThemeMode = item.Content.ToString() switch
-        {
-            "Light" => ThemeMode.Light,
-            "Dark" => ThemeMode.Dark,
-            _ => ThemeMode.System
-        };
+        if (ThemeSelector.SelectedItem is not ComboBoxItem item) return;
+        var theme = item.Content.ToString() ?? "System";
+        ApplyTheme(theme);
+        if (_initialized) SaveLlmConfig();
+    }
+
+    void UiLangCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (UiLangCombo.SelectedItem is not ComboBoxItem item || !_initialized) return;
+        _i18n.Current = item.Content.ToString() == "中文" ? I18N.Lang.ZH : I18N.Lang.EN;
+        SaveLlmConfig();
+        ApplyLanguage();
     }
 }
 

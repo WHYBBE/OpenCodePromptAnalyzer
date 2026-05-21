@@ -6,4 +6,6 @@ public class LlmConfig
     public string ApiKey { get; set; } = "";
     public string Model { get; set; } = "gpt-4o-mini";
     public string TargetLanguage { get; set; } = "Chinese";
+    public string UiLanguage { get; set; } = "EN";
+    public string Theme { get; set; } = "System";
 }
