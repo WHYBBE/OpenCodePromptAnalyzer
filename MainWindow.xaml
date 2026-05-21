@@ -83,9 +83,9 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <ComboBox x:Name="ThemeSelector" Width="140" Margin="8,0"
                               SelectionChanged="ThemeSelector_SelectionChanged">
-                        <ComboBoxItem Content="Dark" IsSelected="True"/>
+                        <ComboBoxItem Content="System" IsSelected="True"/>
+                        <ComboBoxItem Content="Dark"/>
                         <ComboBoxItem Content="Light"/>
-                        <ComboBoxItem Content="System"/>
                     </ComboBox>
                 </StackPanel>
             </Grid>
