@@ -128,16 +128,7 @@
                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton x:Name="TabDiff" GroupName="Nav"
-                                  Style="{StaticResource SideTabRadioButton}"
-                                  Checked="OnTabChanged">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE943;" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                            <TextBlock x:Name="NavDiff" Text="Diff Viewer" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                        </StackPanel>
-                    </RadioButton>
+
                     <RadioButton x:Name="TabSettings" GroupName="Nav"
                                   Style="{StaticResource SideTabRadioButton}"
                                   Checked="OnTabChanged">
@@ -402,11 +393,12 @@
                                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                 CornerRadius="{StaticResource OverlayCornerRadius}">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" x:Name="TimelineTitle" Text="Commits (prompt changes)"
-                                           Style="{StaticResource SubtitleTextBlockStyle}" Margin="8,4"/>
+                                <ComboBox x:Name="TimelineFileFilter" DockPanel.Dock="Top" Margin="4,4,4,8"
+                                          SelectionChanged="TimelineFileFilter_SelectionChanged"/>
                                 <ListBox x:Name="CommitList" Margin="4"
                                          HorizontalContentAlignment="Stretch"
                                          VerticalContentAlignment="Stretch"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                          SelectionChanged="CommitList_SelectionChanged">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
@@ -415,11 +407,12 @@
                                                            FontWeight="SemiBold"
                                                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                                                 <TextBlock Text="{Binding Message}" TextTrimming="CharacterEllipsis"
-                                                           MaxHeight="36" TextWrapping="WrapWithOverflow"
                                                            Style="{StaticResource CaptionTextBlockStyle}"
                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                <TextBlock Text="{Binding Author}" Style="{StaticResource CaptionTextBlockStyle}"
-                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                                 <TextBlock Text="{Binding Author}" Style="{StaticResource CaptionTextBlockStyle}"
+                                                            Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                                 <TextBlock Text="{Binding DateStr}" Style="{StaticResource CaptionTextBlockStyle}"
+                                                            Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
                                             </StackPanel>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
@@ -427,96 +420,47 @@
                             </DockPanel>
                         </Border>
 
-                        <Border Grid.Column="1" Padding="12" Margin="0,8,8,8"
+                        <Border Grid.Column="1" Padding="8" Margin="0,8,8,8"
                                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                 CornerRadius="{StaticResource OverlayCornerRadius}">
                             <DockPanel>
                                 <TextBlock x:Name="CommitDetailTitle" DockPanel.Dock="Top"
                                            Style="{StaticResource SubtitleTextBlockStyle}" Margin="4"/>
-                                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                    <ItemsControl x:Name="ChangedFilesList" Margin="4" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Margin="0,2" Padding="10,6"
-                                                        CornerRadius="{StaticResource ControlCornerRadius}"
-                                                        Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                                                    <Grid ColumnDefinitions="Auto,*">
-                                                        <Border Grid.Column="0" Padding="8,2" Margin="0,0,8,0"
-                                                                CornerRadius="{StaticResource ControlCornerRadius}"
-                                                                Background="{Binding ChangeType, Converter={StaticResource ChangeTypeConverter}}">
-                                                            <TextBlock Text="{Binding ChangeType}"
-                                                                       Foreground="White"
-                                                                       Style="{StaticResource CaptionTextBlockStyle}"/>
-                                                        </Border>
-                                                         <TextBlock Grid.Column="1" Text="{Binding FilePath}"
-                                                                    FontFamily="Cascadia Code, Consolas, monospace"
-                                                                    FontSize="12" VerticalAlignment="Center"
-                                                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                                                    TextTrimming="CharacterEllipsis"/>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
+
+                                <Grid ColumnDefinitions="*,8,*">
+                                    <Border Grid.Column="0" CornerRadius="{StaticResource ControlCornerRadius}"
+                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}" Padding="8">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Top" x:Name="DiffLeftLabel" Text="Before"
+                                                       Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,4"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                            <TextBox x:Name="DiffLeftBox" IsReadOnly="True" AcceptsReturn="True"
+                                                     TextWrapping="Wrap"
+                                                     VerticalScrollBarVisibility="Auto"
+                                                     HorizontalScrollBarVisibility="Disabled"
+                                                     FontFamily="Cascadia Code, Consolas, monospace" FontSize="12"
+                                                     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                     Background="Transparent" BorderThickness="0"/>
+                                        </DockPanel>
+                                    </Border>
+                                    <Border Grid.Column="2" CornerRadius="{StaticResource ControlCornerRadius}"
+                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}" Padding="8">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Top" x:Name="DiffRightLabel" Text="After"
+                                                       Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,4"
+                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                            <TextBox x:Name="DiffRightBox" IsReadOnly="True" AcceptsReturn="True"
+                                                     TextWrapping="Wrap"
+                                                     VerticalScrollBarVisibility="Auto"
+                                                     HorizontalScrollBarVisibility="Disabled"
+                                                     FontFamily="Cascadia Code, Consolas, monospace" FontSize="12"
+                                                     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                     Background="Transparent" BorderThickness="0"/>
+                                        </DockPanel>
+                                    </Border>
+                                </Grid>
                             </DockPanel>
                         </Border>
-                    </Grid>
-                </Grid>
-
-                <Grid x:Name="PanelDiff" Visibility="Collapsed">
-                    <Grid RowDefinitions="Auto,*">
-                        <Border Grid.Row="0" Padding="12,8" Margin="8"
-                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                CornerRadius="{StaticResource ControlCornerRadius}">
-                            <Grid ColumnDefinitions="*,Auto,*,Auto">
-                                <ComboBox x:Name="FromCommitCombo" Grid.Column="0" Margin="4"
-                                          DisplayMemberPath="ShortHash"/>
-                                <TextBlock Grid.Column="1" Text=" → " VerticalAlignment="Center"
-                                           FontWeight="SemiBold" FontSize="18"
-                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                <ComboBox x:Name="ToCommitCombo" Grid.Column="2" Margin="4"
-                                          DisplayMemberPath="ShortHash"/>
-                                <Button x:Name="ShowDiffButton" Grid.Column="3" Click="ShowDiffButton_Click"
-                                        Style="{DynamicResource AccentButtonStyle}" Margin="8,0">
-                                    <TextBlock x:Name="DiffCompareLabel" Text="Compare"/>
-                                </Button>
-                            </Grid>
-                        </Border>
-
-                        <Grid Grid.Row="1" ColumnDefinitions="*,*">
-                            <Border Grid.Column="0" Margin="8,4,4,8" Padding="12"
-                                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                    CornerRadius="{StaticResource OverlayCornerRadius}">
-                                <DockPanel>
-                                    <TextBlock x:Name="DiffLeftTitle" DockPanel.Dock="Top"
-                                               Style="{StaticResource BodyStrongTextBlockStyle}" Margin="4"/>
-                                    <TextBox x:Name="DiffLeftBox" IsReadOnly="True" AcceptsReturn="True"
-                                             TextWrapping="NoWrap"
-                                             VerticalScrollBarVisibility="Auto"
-                                             HorizontalScrollBarVisibility="Auto"
-                                             FontFamily="Cascadia Code, Consolas, monospace" FontSize="12"
-                                             Background="Transparent" BorderThickness="0"
-                                             Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                </DockPanel>
-                            </Border>
-
-                            <Border Grid.Column="1" Margin="4,4,8,8" Padding="12"
-                                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                    CornerRadius="{StaticResource OverlayCornerRadius}">
-                                <DockPanel>
-                                    <TextBlock x:Name="DiffRightTitle" DockPanel.Dock="Top"
-                                               Style="{StaticResource BodyStrongTextBlockStyle}" Margin="4"/>
-                                    <TextBox x:Name="DiffRightBox" IsReadOnly="True" AcceptsReturn="True"
-                                             TextWrapping="NoWrap"
-                                             VerticalScrollBarVisibility="Auto"
-                                             HorizontalScrollBarVisibility="Auto"
-                                             FontFamily="Cascadia Code, Consolas, monospace" FontSize="12"
-                                             Background="Transparent" BorderThickness="0"
-                                             Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                </DockPanel>
-                            </Border>
-                        </Grid>
                     </Grid>
                 </Grid>
 
@@ -573,11 +517,16 @@
 
                         <TextBlock x:Name="SettingsLangLabel" Text="Language" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,4"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                        <ComboBox x:Name="UiLangCombo" Margin="0,0,0,24" Width="200" HorizontalAlignment="Left"
+                        <ComboBox x:Name="UiLangCombo" Margin="0,0,0,16" Width="200" HorizontalAlignment="Left"
                                   SelectionChanged="UiLangCombo_SelectionChanged">
                             <ComboBoxItem Content="English" IsSelected="True"/>
                             <ComboBoxItem Content="中文"/>
                         </ComboBox>
+
+                        <TextBlock x:Name="SettingsTimeZoneLabel" Text="Time Zone" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,4"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        <ComboBox x:Name="TimeZoneCombo" Margin="0,0,0,24" Width="340" HorizontalAlignment="Left"
+                                  SelectionChanged="TimeZoneCombo_SelectionChanged"/>
 
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="SaveConfigButton" Style="{DynamicResource AccentButtonStyle}"

@@ -44,6 +44,13 @@ public class PromptLoader
         ("summary", "Conversation summary agent.", "primary", "summary.txt", true),
     ];
 
+    public static readonly string[] AllPromptRelativePaths =
+    [
+        .. SessionPromptFiles.Select(f => $"packages/opencode/src/session/prompt/{f}"),
+        .. AgentPromptFiles.Select(f => $"packages/opencode/src/agent/prompt/{f}"),
+        "packages/opencode/src/agent/generate.txt"
+    ];
+
     public PromptLoader(string repoPath)
     {
         RepoPath = repoPath;

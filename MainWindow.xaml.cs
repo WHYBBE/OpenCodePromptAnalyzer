@@ -20,6 +20,9 @@ public partial class MainWindow : Window
     CancellationTokenSource? _translateCts;
     string _currentOriginalContent = "";
     I18N _i18n = new();
+    GitCommit? _selectedCommitForDiff;
+    GitCommit? _selectedParentForDiff;
+    TimeInfo _currentTimeZone = new();
 
     public MainWindow()
     {
@@ -44,6 +47,7 @@ public partial class MainWindow : Window
         LoadMapping();
         LoadAgents();
         LoadCommits();
+        LoadTimelineFileFilter();
         LoadLlmConfig();
 
         StatusText.Text = $"{_i18n["Ready"]} | {_git.GetCurrentBranch()} | {_allPrompts.Count} prompt files";
@@ -111,13 +115,6 @@ public partial class MainWindow : Window
         {
             _commits = _git.GetPromptCommits();
             CommitList.ItemsSource = _commits;
-            FromCommitCombo.ItemsSource = _commits;
-            ToCommitCombo.ItemsSource = _commits;
-            if (_commits.Count > 0)
-            {
-                FromCommitCombo.SelectedIndex = Math.Min(1, _commits.Count - 1);
-                ToCommitCombo.SelectedIndex = 0;
-            }
         }
         catch (Exception ex)
         {
@@ -141,9 +138,38 @@ public partial class MainWindow : Window
         UiLangCombo.SelectedItem = UiLangCombo.Items.Cast<ComboBoxItem>()
             .FirstOrDefault(i => i.Content.ToString() == (_llm.Config.UiLanguage == "ZH" ? "中文" : "English"))
             ?? UiLangCombo.Items[0];
+
+        LoadTimeZones();
         ApplyTheme(_llm.Config.Theme);
         _i18n.Current = _llm.Config.UiLanguage == "ZH" ? I18N.Lang.ZH : I18N.Lang.EN;
+        ApplyTimeZone(_llm.Config.TimeZone);
         ApplyLanguage();
+    }
+
+    void LoadTimeZones()
+    {
+        var zones = TimeZoneInfo.GetSystemTimeZones()
+            .Select(tz => new ComboBoxItem
+            {
+                Content = $"{tz.DisplayName}",
+                Tag = tz.Id
+            })
+            .ToList();
+        TimeZoneCombo.ItemsSource = zones;
+    }
+
+    void ApplyTimeZone(string tzId)
+    {
+        _currentTimeZone = string.IsNullOrEmpty(tzId) ? new TimeInfo() : TimeInfo.FromId(tzId);
+        TimeZoneCombo.SelectedItem = TimeZoneCombo.Items.Cast<ComboBoxItem>()
+            .FirstOrDefault(i => (string?)i.Tag == _currentTimeZone.Id)
+            ?? TimeZoneCombo.Items.Cast<ComboBoxItem>()
+                .FirstOrDefault(i => (string?)i.Tag == TimeZoneInfo.Local.Id)
+            ?? TimeZoneCombo.Items[0];
+        foreach (var commit in _commits)
+            commit.ApplyTimeZone(_currentTimeZone);
+        CommitList.ItemsSource = null;
+        CommitList.ItemsSource = _commits;
     }
 
     void SaveLlmConfig()
@@ -155,6 +181,7 @@ public partial class MainWindow : Window
         _llm.Config.TargetLanguage = (TargetLangCombo.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "Chinese";
         _llm.Config.Theme = (ThemeSelector.SelectedItem as ComboBoxItem)?.Content.ToString() ?? "System";
         _llm.Config.UiLanguage = (UiLangCombo.SelectedItem as ComboBoxItem)?.Content.ToString() == "中文" ? "ZH" : "EN";
+        _llm.Config.TimeZone = (TimeZoneCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? TimeZoneInfo.Local.Id;
         _llm.SaveConfig();
     }
 
@@ -176,10 +203,8 @@ public partial class MainWindow : Window
         NavMapping.Text = t["Nav.Mapping"];
         NavAgents.Text = t["Nav.Agents"];
         NavTimeline.Text = t["Nav.Timeline"];
-        NavDiff.Text = t["Nav.Diff"];
         NavSettings.Text = t["Nav.Settings"];
         StatsTitle.Text = t["Stats.Title"];
-        PromptFilesTitle.Text = t["Prompt.FilesTitle"];
         CompareLabel.Text = t["Prompt.Compare"];
         TranslateLabel.Text = t["Prompt.Translate"];
         StopLabel.Text = t["Prompt.Stop"];
@@ -190,8 +215,8 @@ public partial class MainWindow : Window
         MappingLogicTitle.Text = t["Mapping.LogicTitle"];
         AgentsTitle.Text = t["Agents.Title"];
         AgentsDesc.Text = t["Agents.Desc"];
-        TimelineTitle.Text = t["Timeline.Title"];
-        DiffCompareLabel.Text = t["Diff.Compare"];
+        DiffLeftLabel.Text = t["Timeline.Before"];
+        DiffRightLabel.Text = t["Timeline.After"];
         SettingsLlmTitle.Text = t["Settings.LlmTitle"];
         SettingsLlmDesc.Text = t["Settings.LlmDesc"];
         SettingsEndpointLabel.Text = t["Settings.Endpoint"];
@@ -200,6 +225,7 @@ public partial class MainWindow : Window
         SettingsTargetLangLabel.Text = t["Settings.TargetLang"];
         SettingsThemeLabel.Text = t["Settings.Theme"];
         SettingsLangLabel.Text = t["Settings.Language"];
+        SettingsTimeZoneLabel.Text = t["Settings.TimeZone"];
         SaveConfigLabel.Text = t["Settings.Save"];
         TestConnLabel.Text = t["Settings.TestConn"];
         UpdateStats();
@@ -224,7 +250,6 @@ public partial class MainWindow : Window
         PanelMapping.Visibility = TabMapping.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelAgents.Visibility = TabAgents.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelTimeline.Visibility = TabTimeline.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        PanelDiff.Visibility = TabDiff.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelSettings.Visibility = TabSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -255,57 +280,79 @@ public partial class MainWindow : Window
         }
     }
 
+    void LoadTimelineFileFilter()
+    {
+        TimelineFileFilter.Items.Clear();
+
+        TimelineFileFilter.Items.Add(new ComboBoxItem { Content = _i18n["Timeline.AllFiles"] });
+
+        foreach (var p in PromptLoader.AllPromptRelativePaths)
+        {
+            var fileName = System.IO.Path.GetFileName(p);
+            var dir = System.IO.Path.GetDirectoryName(p)?.Replace("packages/opencode/src/", "") ?? "";
+            var display = string.IsNullOrEmpty(dir) ? fileName : $"{fileName}  ({dir})";
+            TimelineFileFilter.Items.Add(new ComboBoxItem { Content = display });
+        }
+
+        TimelineFileFilter.SelectedIndex = 0;
+    }
+
+    bool IsFilterAllFiles => TimelineFileFilter.SelectedIndex <= 0;
+
+    string GetFilterFullPath()
+    {
+        if (IsFilterAllFiles) return "";
+        var idx = TimelineFileFilter.SelectedIndex - 1;
+        if (idx >= 0 && idx < PromptLoader.AllPromptRelativePaths.Length)
+            return PromptLoader.AllPromptRelativePaths[idx];
+        return "";
+    }
+
+    void TimelineFileFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_initialized) return;
+
+        var filtered = IsFilterAllFiles
+            ? _commits
+            : _commits.Where(c => c.ChangedFiles.Any(f => f == GetFilterFullPath() || f.EndsWith("/" + GetFilterFullPath()))).ToList();
+
+        CommitList.ItemsSource = filtered;
+        _filteredCommits = filtered;
+    }
+
+    List<GitCommit> _filteredCommits = [];
+
     void CommitList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (CommitList.SelectedItem is not GitCommit commit || _git == null) return;
         CommitDetailTitle.Text = $"[{commit.ShortHash}] {commit.Message}";
-        if (_commits.Count < 2) return;
-        var prevIndex = _commits.IndexOf(commit) + 1;
-        if (prevIndex >= _commits.Count) return;
-        var prevCommit = _commits[prevIndex];
-        var changes = _git.GetChangedFiles(prevCommit.Hash, commit.Hash);
-        ChangedFilesList.ItemsSource = changes;
-    }
 
-    void ShowDiffButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_git == null) return;
-        var fromCommit = FromCommitCombo.SelectedItem as GitCommit;
-        var toCommit = ToCommitCombo.SelectedItem as GitCommit;
-        if (fromCommit == null || toCommit == null) return;
+        var fullPath = GetFilterFullPath();
+        var allFiles = IsFilterAllFiles;
 
-        DiffLeftTitle.Text = $"[{fromCommit.ShortHash}]";
-        DiffRightTitle.Text = $"[{toCommit.ShortHash}]";
+        var parentIdx = _commits.IndexOf(commit) + 1;
+        _selectedCommitForDiff = parentIdx < _commits.Count ? commit : null;
+        _selectedParentForDiff = parentIdx < _commits.Count ? _commits[parentIdx] : null;
 
-        var diff = _git.GetDiff(fromCommit.Hash, toCommit.Hash);
-        var lines = DiffParser.Parse(diff);
+        if (_selectedCommitForDiff == null || _selectedParentForDiff == null) return;
 
-        var leftLines = new List<string>();
-        var rightLines = new List<string>();
-
-        foreach (var line in lines)
+        string filePath;
+        if (allFiles)
         {
-            switch (line.Type)
-            {
-                case DiffLineType.Context:
-                    leftLines.Add($"  {line.Content}");
-                    rightLines.Add($"  {line.Content}");
-                    break;
-                case DiffLineType.Removed:
-                    leftLines.Add($"- {line.Content}");
-                    break;
-                case DiffLineType.Added:
-                    rightLines.Add($"+ {line.Content}");
-                    break;
-                case DiffLineType.Header:
-                    leftLines.Add(line.Content);
-                    rightLines.Add(line.Content);
-                    break;
-            }
+            var promptPaths = PromptLoader.AllPromptRelativePaths;
+            var relevant = commit.ChangedFiles
+                .FirstOrDefault(f => promptPaths.Any(p => f == p || f.EndsWith("/" + p)));
+            filePath = relevant ?? promptPaths.First();
+        }
+        else
+        {
+            filePath = fullPath;
         }
 
-        DiffLeftBox.Text = string.Join("\n", leftLines);
-        DiffRightBox.Text = string.Join("\n", rightLines);
+        var before = _git.GetFileContent(_selectedParentForDiff.Hash, filePath);
+        var after = _git.GetFileContent(_selectedCommitForDiff.Hash, filePath);
+        DiffLeftBox.Text = string.IsNullOrEmpty(before) ? $"(file did not exist at [{_selectedParentForDiff.ShortHash}])" : before;
+        DiffRightBox.Text = string.IsNullOrEmpty(after) ? $"(file deleted at [{_selectedCommitForDiff.ShortHash}])" : after;
     }
 
     async void TranslateButton_Click(object sender, RoutedEventArgs e)
@@ -398,6 +445,14 @@ public partial class MainWindow : Window
         _i18n.Current = item.Content.ToString() == "中文" ? I18N.Lang.ZH : I18N.Lang.EN;
         SaveLlmConfig();
         ApplyLanguage();
+    }
+
+    void TimeZoneCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_initialized) return;
+        var tzId = (TimeZoneCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+        ApplyTimeZone(tzId ?? "");
+        SaveLlmConfig();
     }
 }
 

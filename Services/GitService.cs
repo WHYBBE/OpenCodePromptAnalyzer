@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using PromptAnalyzer.Models;
 
 namespace PromptAnalyzer.Services;
@@ -39,24 +40,51 @@ public class GitService
             "packages/opencode/src/agent/generate.txt",
             "packages/opencode/src/session/system.ts"
         };
-        var args = $"log --format=\"%H|%h|%s|%ai|%an\" -- {string.Join(" ", paths)}";
+        var args = $"log --format=\"COMMIT_START%n%H|%h|%s|%ai|%an\" --name-status -- {string.Join(" ", paths)}";
         var raw = RunGit(args);
         if (string.IsNullOrEmpty(raw)) return [];
 
-        return raw.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(line =>
+        var result = new List<GitCommit>();
+        GitCommit? current = null;
+
+        foreach (var line in raw.Split('\n'))
+        {
+            var trimmed = line.Trim();
+            if (string.IsNullOrEmpty(trimmed)) continue;
+
+            if (trimmed == "COMMIT_START")
             {
-                var parts = line.Split('|', 5);
-                return new GitCommit
+                if (current != null) result.Add(current);
+                current = null;
+                continue;
+            }
+
+            if (current == null)
+            {
+                var parts = trimmed.Split('|', 5);
+                var dateStr = parts.Length > 3 ? parts[3] : "";
+                DateTimeOffset date = DateTimeOffset.TryParse(dateStr, out var d) ? d : DateTimeOffset.MinValue;
+                current = new GitCommit
                 {
                     Hash = parts.Length > 0 ? parts[0] : "",
                     ShortHash = parts.Length > 1 ? parts[1] : "",
                     Message = parts.Length > 2 ? parts[2] : "",
-                    Date = parts.Length > 3 && DateTime.TryParse(parts[3], out var d) ? d : DateTime.MinValue,
-                    Author = parts.Length > 4 ? parts[4] : ""
+                    Date = date,
+                    Author = parts.Length > 4 ? parts[4] : "",
+                    ChangedFiles = []
                 };
-            })
-            .ToList();
+                continue;
+            }
+
+            if (trimmed.Length > 1 && char.IsLetter(trimmed[0]))
+            {
+                var filePath = trimmed[1..].Trim();
+                current.ChangedFiles.Add(filePath);
+            }
+        }
+
+        if (current != null) result.Add(current);
+        return result;
     }
 
     public string GetFileContent(string commitHash, string filePath)
@@ -68,37 +96,6 @@ public class GitService
     {
         var pathArg = filePath != null ? $" -- \"{filePath}\"" : "";
         return RunGit($"diff {fromHash} {toHash}{pathArg}");
-    }
-
-    public List<FileChange> GetChangedFiles(string fromHash, string toHash)
-    {
-        var paths = new[]
-        {
-            "packages/opencode/src/session/prompt/",
-            "packages/opencode/src/agent/prompt/",
-            "packages/opencode/src/agent/generate.txt",
-            "packages/opencode/src/session/system.ts"
-        };
-        var args = $"diff --name-status {fromHash} {toHash} -- {string.Join(" ", paths)}";
-        var raw = RunGit(args);
-        if (string.IsNullOrEmpty(raw)) return [];
-
-        return raw.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(line =>
-            {
-                var type = line[..1].Trim();
-                var path = line[1..].Trim();
-                var changeType = type switch
-                {
-                    "A" => "Added",
-                    "M" => "Modified",
-                    "D" => "Deleted",
-                    "R" => "Renamed",
-                    _ => type
-                };
-                return new FileChange { FilePath = path, ChangeType = changeType };
-            })
-            .ToList();
     }
 
     public string GetCurrentBranch()
