@@ -144,6 +144,17 @@
                             <TextBlock Text="Diff Viewer" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
                         </StackPanel>
+                                         </RadioButton>
+
+                    <RadioButton x:Name="TabSettings" GroupName="Nav"
+                                  Style="{StaticResource SideTabRadioButton}"
+                                  Checked="OnTabChanged">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE713;" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="16" VerticalAlignment="Center" Margin="0,0,8,0"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            <TextBlock Text="LLM Settings" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        </StackPanel>
                     </RadioButton>
 
                     <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}"
@@ -194,16 +205,37 @@
                         <Border Grid.Column="1" Padding="12" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                                 CornerRadius="{StaticResource OverlayCornerRadius}" Margin="0,8,8,8">
                             <DockPanel>
-                                <TextBlock x:Name="PromptContentTitle" DockPanel.Dock="Top"
-                                           Style="{StaticResource SubtitleTextBlockStyle}" Margin="4"/>
-                                 <TextBox x:Name="PromptContentBox" IsReadOnly="True"
-                                          TextWrapping="Wrap" AcceptsReturn="True"
-                                          VerticalScrollBarVisibility="Auto"
-                                          HorizontalScrollBarVisibility="Auto"
-                                          FontFamily="Cascadia Code, Consolas, monospace"
-                                          FontSize="13" Margin="4"
-                                          Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                          Background="Transparent" BorderThickness="0"/>
+                                <Grid DockPanel.Dock="Top" Margin="4,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="PromptContentTitle" Grid.Column="0"
+                                               Style="{StaticResource SubtitleTextBlockStyle}" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Button x:Name="TranslateButton" Click="TranslateButton_Click" Margin="0,0,4,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE774;" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                <TextBlock Text="Translate" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="StopTranslateButton" Click="StopTranslateButton_Click" Margin="0,0,4,0"
+                                                Visibility="Collapsed">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="&#xE71A;" FontFamily="{StaticResource SymbolThemeFontFamily}" FontSize="14" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                                <TextBlock Text="Stop" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBox x:Name="PromptContentBox" IsReadOnly="True"
+                                         TextWrapping="Wrap" AcceptsReturn="True"
+                                         VerticalScrollBarVisibility="Auto"
+                                         HorizontalScrollBarVisibility="Auto"
+                                         FontFamily="Cascadia Code, Consolas, monospace"
+                                         FontSize="13" Margin="4"
+                                         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                         Background="Transparent" BorderThickness="0"/>
                             </DockPanel>
                         </Border>
                     </Grid>
@@ -444,6 +476,54 @@
                         </Grid>
                     </Grid>
                 </Grid>
+
+                <ScrollViewer x:Name="PanelSettings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24">
+                        <TextBlock Text="LLM Translation Settings" Style="{StaticResource TitleTextBlockStyle}"
+                                   Margin="0,0,0,8"/>
+                        <TextBlock Style="{StaticResource BodyTextBlockStyle}"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   TextWrapping="Wrap" Margin="0,0,0,20"
+                                   Text="Configure an OpenAI-compatible API endpoint for translating prompt files. The translator preserves all code, tags, and formatting while translating natural language parts."/>
+
+                        <TextBlock Text="API Endpoint" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,4"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        <TextBox x:Name="EndpointBox" Margin="0,0,0,16"
+                                 FontFamily="Cascadia Code, Consolas, monospace" FontSize="13"
+                                 Text="https://api.openai.com/v1"/>
+
+                        <TextBlock Text="API Key" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,4"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        <PasswordBox x:Name="ApiKeyBox" Margin="0,0,0,16" FontSize="13"/>
+
+                        <TextBlock Text="Model" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,4"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        <TextBox x:Name="ModelBox" Margin="0,0,0,16"
+                                 FontFamily="Cascadia Code, Consolas, monospace" FontSize="13"
+                                 Text="gpt-4o-mini"/>
+
+                        <TextBlock Text="Target Language" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,0,0,4"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        <ComboBox x:Name="TargetLangCombo" Margin="0,0,0,24" Width="200" HorizontalAlignment="Left">
+                            <ComboBoxItem Content="Chinese" IsSelected="True"/>
+                            <ComboBoxItem Content="Japanese"/>
+                            <ComboBoxItem Content="Korean"/>
+                            <ComboBoxItem Content="French"/>
+                            <ComboBoxItem Content="German"/>
+                            <ComboBoxItem Content="Spanish"/>
+                            <ComboBoxItem Content="Russian"/>
+                        </ComboBox>
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Save Configuration" Style="{DynamicResource AccentButtonStyle}"
+                                    Click="SaveConfigButton_Click" Margin="0,0,8,0"/>
+                            <Button Content="Test Connection" Click="TestConnectionButton_Click" Margin="0,0,8,0"/>
+                        </StackPanel>
+                        <TextBlock x:Name="ConfigStatusText" Margin="0,8,0,0"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                </ScrollViewer>
             </Grid>
         </Grid>
     </Grid>

@@ -15,6 +15,8 @@ public partial class MainWindow : Window
     PromptLoader? _loader;
     List<PromptFile> _allPrompts = [];
     List<GitCommit> _commits = [];
+    LlmService _llm = new();
+    CancellationTokenSource? _translateCts;
 
     public MainWindow()
     {
@@ -39,6 +41,7 @@ public partial class MainWindow : Window
         LoadMapping();
         LoadAgents();
         LoadCommits();
+        LoadLlmConfig();
 
         StatusText.Text = $"Repository: {_git.GetCurrentBranch()} | {_allPrompts.Count} prompt files";
     }
@@ -120,6 +123,24 @@ public partial class MainWindow : Window
         }
     }
 
+    void LoadLlmConfig()
+    {
+        _llm.ReloadConfig();
+        EndpointBox.Text = _llm.Config.Endpoint;
+        ModelBox.Text = _llm.Config.Model;
+        TargetLangCombo.SelectedItem = TargetLangCombo.Items.Cast<System.Windows.Controls.ComboBoxItem>()
+            .FirstOrDefault(i => i.Content.ToString() == _llm.Config.TargetLanguage)
+            ?? TargetLangCombo.Items[0];
+    }
+
+    void SaveLlmConfig()
+    {
+        _llm.Config.Endpoint = EndpointBox.Text.Trim();
+        _llm.Config.Model = ModelBox.Text.Trim();
+        _llm.Config.TargetLanguage = (TargetLangCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content.ToString() ?? "Chinese";
+        _llm.SaveConfig();
+    }
+
     void UpdateStats()
     {
         var sessionCount = _allPrompts.Count(p => p.Category == "Session");
@@ -139,6 +160,7 @@ public partial class MainWindow : Window
         PanelAgents.Visibility = TabAgents.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelTimeline.Visibility = TabTimeline.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PanelDiff.Visibility = TabDiff.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PanelSettings.Visibility = TabSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
     void PromptFileList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -201,6 +223,76 @@ public partial class MainWindow : Window
 
         DiffLeftBox.Text = string.Join("\n", leftLines);
         DiffRightBox.Text = string.Join("\n", rightLines);
+    }
+
+    async void TranslateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (PromptFileList.SelectedItem is not PromptFile file) return;
+
+        SaveLlmConfig();
+        _llm.Config.ApiKey = ApiKeyBox.Password;
+
+        _translateCts?.Cancel();
+        _translateCts = new CancellationTokenSource();
+        var token = _translateCts.Token;
+
+        TranslateButton.IsEnabled = false;
+        StopTranslateButton.Visibility = Visibility.Visible;
+        PromptContentBox.Text = "";
+        StatusText.Text = $"Translating {file.Name}...";
+
+        var progress = new Progress<string>(text => Dispatcher.Invoke(() => PromptContentBox.Text = text));
+
+        try
+        {
+            var result = await _llm.TranslateAsync(file.Content, file.Name, progress, token);
+            PromptContentBox.Text = result;
+            StatusText.Text = $"Translation complete: {file.Name}";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Translation cancelled";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Translation error: {ex.Message}";
+        }
+        finally
+        {
+            TranslateButton.IsEnabled = true;
+            StopTranslateButton.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    void StopTranslateButton_Click(object sender, RoutedEventArgs e)
+    {
+        _translateCts?.Cancel();
+        StatusText.Text = "Translation cancelled";
+    }
+
+    void SaveConfigButton_Click(object sender, RoutedEventArgs e)
+    {
+        SaveLlmConfig();
+        ConfigStatusText.Text = "Configuration saved.";
+    }
+
+    async void TestConnectionButton_Click(object sender, RoutedEventArgs e)
+    {
+        SaveLlmConfig();
+        _llm.Config.ApiKey = ApiKeyBox.Password;
+
+        ConfigStatusText.Text = "Testing connection...";
+
+        try
+        {
+            var progress = new Progress<string>();
+            var result = await _llm.TranslateAsync("Hello, world!", "test", progress);
+            ConfigStatusText.Text = $"Connection OK. Response: {(result.Length > 100 ? result[..100] + "..." : result)}";
+        }
+        catch (Exception ex)
+        {
+            ConfigStatusText.Text = $"Connection failed: {ex.Message}";
+        }
     }
 
     void ThemeSelector_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
