@@ -75,12 +75,6 @@
                      <TextBlock x:Name="AppTitle" Text="OpenCode Prompt Analyzer" Style="{StaticResource TitleTextBlockStyle}"
                                 VerticalAlignment="Center"/>
                  </StackPanel>
-                 <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center"
-                             VerticalAlignment="Center">
-                     <TextBlock x:Name="StatusText" Text="Ready" Style="{StaticResource BodyTextBlockStyle}"
-                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                 </StackPanel>
-                 <TextBlock Grid.Column="2"/>
              </Grid>
         </Border>
 
@@ -145,9 +139,14 @@
                     <TextBlock x:Name="StatsTitle" Text="STATISTICS" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                Margin="16,0,0,4"/>
-                    <TextBlock x:Name="StatsText" Margin="16,4" Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               TextWrapping="Wrap"/>
+                     <TextBlock x:Name="StatsText" Margin="16,4" Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                TextWrapping="Wrap"/>
+                     <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+                             Margin="16,8"/>
+                     <TextBlock x:Name="StatusText" Margin="16,4" Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
