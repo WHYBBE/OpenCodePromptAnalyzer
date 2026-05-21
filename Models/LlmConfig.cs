@@ -9,4 +9,5 @@ public class LlmConfig
     public string UiLanguage { get; set; } = "EN";
     public string Theme { get; set; } = "System";
     public string TimeZone { get; set; } = "";
+    public string OpenCodePath { get; set; } = "";
 }

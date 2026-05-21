@@ -463,9 +463,28 @@
                     </Grid>
                 </Grid>
 
-                <ScrollViewer x:Name="PanelSettings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="24">
-                        <TextBlock x:Name="SettingsLlmTitle" Text="LLM Translation Settings" Style="{StaticResource TitleTextBlockStyle}"
+                 <ScrollViewer x:Name="PanelSettings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                     <StackPanel Margin="24">
+                         <TextBlock x:Name="SettingsRepoTitle" Text="OpenCode Repository" Style="{StaticResource TitleTextBlockStyle}"
+                                    Margin="0,0,0,8"/>
+                         <TextBlock x:Name="SettingsRepoDesc" Style="{StaticResource BodyTextBlockStyle}"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    TextWrapping="Wrap" Margin="0,0,0,12"
+                                    Text="Root directory of the opencode source repository. Must be a git repository."/>
+                         <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+                             <TextBox x:Name="RepoPathDisplay" Grid.Column="0" IsReadOnly="True"
+                                      FontFamily="Cascadia Code, Consolas, monospace" FontSize="13"
+                                      VerticalAlignment="Center"
+                                      Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                             <Button x:Name="ChangeRepoButton" Grid.Column="1" Margin="8,0,0,0"
+                                     Click="ChangeRepoButton_Click" Padding="16,6">
+                                 <TextBlock x:Name="ChangeRepoLabel" Text="Change..."/>
+                             </Button>
+                         </Grid>
+
+                         <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" Margin="0,8,0,16"/>
+
+                         <TextBlock x:Name="SettingsLlmTitle" Text="LLM Translation Settings" Style="{StaticResource TitleTextBlockStyle}"
                                    Margin="0,0,0,8"/>
                         <TextBlock x:Name="SettingsLlmDesc" Style="{StaticResource BodyTextBlockStyle}"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"

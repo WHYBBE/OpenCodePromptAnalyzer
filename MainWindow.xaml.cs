@@ -6,6 +6,8 @@ using System.Windows.Media;
 using PromptAnalyzer.Models;
 using PromptAnalyzer.Services;
 
+using WinForms = System.Windows.Forms;
+
 #pragma warning disable WPF0001
 
 namespace PromptAnalyzer;
@@ -32,23 +34,77 @@ public partial class MainWindow : Window
 
     void OnLoaded(object sender, RoutedEventArgs e)
     {
-        var repoPath = FindRepoPath();
+        LoadLlmConfig();
+
+        var repoPath = ResolveRepoPath();
         if (repoPath == null)
         {
-            StatusText.Text = "Error: opencode repository not found";
-            return;
+            var dialog = new RepoPickerDialog(_i18n, _llm.Config.OpenCodePath);
+            if (dialog.ShowDialog() != true)
+            {
+                Close();
+                return;
+            }
+            repoPath = dialog.SelectedPath ?? "";
+            _llm.Config.OpenCodePath = repoPath;
+            _llm.SaveConfig();
         }
 
+        if (!ValidateRepoPath(repoPath))
+        {
+            System.Windows.MessageBox.Show(_i18n["RepoPicker.InvalidOnStart"], "OpenCode Prompt Analyzer",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            var dialog = new RepoPickerDialog(_i18n, repoPath);
+            if (dialog.ShowDialog() != true)
+            {
+                Close();
+                return;
+            }
+            repoPath = dialog.SelectedPath ?? "";
+            _llm.Config.OpenCodePath = repoPath;
+            _llm.SaveConfig();
+        }
+
+        InitRepo(repoPath);
+    }
+
+    string? ResolveRepoPath()
+    {
+        var configPath = _llm.Config.OpenCodePath;
+        if (!string.IsNullOrEmpty(configPath) && ValidateRepoPath(configPath))
+            return configPath;
+
+        var autoPath = FindRepoPath();
+        if (autoPath != null)
+        {
+            _llm.Config.OpenCodePath = autoPath;
+            return autoPath;
+        }
+
+        return null;
+    }
+
+    static bool ValidateRepoPath(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return false;
+        if (!Directory.Exists(path)) return false;
+        if (!Directory.Exists(Path.Combine(path, ".git"))) return false;
+        if (!Directory.Exists(Path.Combine(path, "packages", "opencode"))) return false;
+        return true;
+    }
+
+    void InitRepo(string repoPath)
+    {
         _git = new GitService(repoPath);
         _loader = new PromptLoader(repoPath);
         _initialized = true;
 
+        RepoPathDisplay.Text = repoPath;
         LoadPrompts();
         LoadMapping();
         LoadAgents();
         LoadCommits();
         LoadTimelineFileFilter();
-        LoadLlmConfig();
 
         StatusText.Text = $"{_i18n["Ready"]} | {_git.GetCurrentBranch()} | {_allPrompts.Count} prompt files";
     }
@@ -187,7 +243,7 @@ public partial class MainWindow : Window
 
     void ApplyTheme(string theme)
     {
-        Application.Current.ThemeMode = theme switch
+        System.Windows.Application.Current.ThemeMode = theme switch
         {
             "Light" => ThemeMode.Light,
             "Dark" => ThemeMode.Dark,
@@ -217,6 +273,9 @@ public partial class MainWindow : Window
         AgentsDesc.Text = t["Agents.Desc"];
         DiffLeftLabel.Text = t["Timeline.Before"];
         DiffRightLabel.Text = t["Timeline.After"];
+        SettingsRepoTitle.Text = t["Settings.RepoPath"];
+        SettingsRepoDesc.Text = t["Settings.RepoPathDesc"];
+        ChangeRepoLabel.Text = t["Settings.ChangeRepo"];
         SettingsLlmTitle.Text = t["Settings.LlmTitle"];
         SettingsLlmDesc.Text = t["Settings.LlmDesc"];
         SettingsEndpointLabel.Text = t["Settings.Endpoint"];
@@ -409,6 +468,19 @@ public partial class MainWindow : Window
         StatusText.Text = _i18n["TranslateCancelled"];
     }
 
+    void ChangeRepoButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new RepoPickerDialog(_i18n, _llm.Config.OpenCodePath);
+        if (dialog.ShowDialog() == true && dialog.SelectedPath != null)
+        {
+            _llm.Config.OpenCodePath = dialog.SelectedPath;
+            _llm.SaveConfig();
+
+            _initialized = false;
+            InitRepo(dialog.SelectedPath);
+        }
+    }
+
     void SaveConfigButton_Click(object sender, RoutedEventArgs e)
     {
         SaveLlmConfig();
@@ -464,12 +536,12 @@ public class DiffLineTypeToBrushConverter : IValueConverter
         {
             return type switch
             {
-                DiffLineType.Added => new SolidColorBrush(Color.FromArgb(40, 0, 255, 0)),
-                DiffLineType.Removed => new SolidColorBrush(Color.FromArgb(40, 255, 0, 0)),
-                _ => Brushes.Transparent
+                DiffLineType.Added => new SolidColorBrush(System.Windows.Media.Color.FromArgb(40, 0, 255, 0)),
+                DiffLineType.Removed => new SolidColorBrush(System.Windows.Media.Color.FromArgb(40, 255, 0, 0)),
+                _ => System.Windows.Media.Brushes.Transparent
             };
         }
-        return Brushes.Transparent;
+        return System.Windows.Media.Brushes.Transparent;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
@@ -499,14 +571,14 @@ public class ChangeTypeToBrushConverter : IValueConverter
         {
             return type switch
             {
-                "Added" => new SolidColorBrush(Color.FromRgb(0x16, 0x8A, 0x4C)),
-                "Modified" => new SolidColorBrush(Color.FromRgb(0x4C, 0x6E, 0xA8)),
-                "Deleted" => new SolidColorBrush(Color.FromRgb(0xA8, 0x4C, 0x4C)),
-                "Renamed" => new SolidColorBrush(Color.FromRgb(0xA8, 0x8A, 0x4C)),
-                _ => new SolidColorBrush(Color.FromRgb(0x66, 0x66, 0x66))
+                "Added" => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x16, 0x8A, 0x4C)),
+                "Modified" => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x4C, 0x6E, 0xA8)),
+                "Deleted" => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xA8, 0x4C, 0x4C)),
+                "Renamed" => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xA8, 0x8A, 0x4C)),
+                _ => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x66, 0x66, 0x66))
             };
         }
-        return Brushes.Gray;
+        return System.Windows.Media.Brushes.Gray;
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
