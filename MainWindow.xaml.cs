@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Controls;
 using PromptAnalyzer.Models;
 using PromptAnalyzer.Services;
 
@@ -17,6 +18,7 @@ public partial class MainWindow : Window
     List<GitCommit> _commits = [];
     LlmService _llm = new();
     CancellationTokenSource? _translateCts;
+    string _currentOriginalContent = "";
 
     public MainWindow()
     {
@@ -128,6 +130,8 @@ public partial class MainWindow : Window
         _llm.ReloadConfig();
         EndpointBox.Text = _llm.Config.Endpoint;
         ModelBox.Text = _llm.Config.Model;
+        if (!string.IsNullOrEmpty(_llm.Config.ApiKey))
+            ApiKeyBox.Password = _llm.Config.ApiKey;
         TargetLangCombo.SelectedItem = TargetLangCombo.Items.Cast<System.Windows.Controls.ComboBoxItem>()
             .FirstOrDefault(i => i.Content.ToString() == _llm.Config.TargetLanguage)
             ?? TargetLangCombo.Items[0];
@@ -136,6 +140,7 @@ public partial class MainWindow : Window
     void SaveLlmConfig()
     {
         _llm.Config.Endpoint = EndpointBox.Text.Trim();
+        _llm.Config.ApiKey = ApiKeyBox.Password;
         _llm.Config.Model = ModelBox.Text.Trim();
         _llm.Config.TargetLanguage = (TargetLangCombo.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Content.ToString() ?? "Chinese";
         _llm.SaveConfig();
@@ -166,8 +171,28 @@ public partial class MainWindow : Window
     void PromptFileList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (PromptFileList.SelectedItem is not PromptFile file) return;
+        _currentOriginalContent = file.Content;
+        CompareToggle.IsChecked = false;
+        CompareToggle.IsEnabled = false;
+        PromptSingleView.Visibility = Visibility.Visible;
+        PromptCompareView.Visibility = Visibility.Collapsed;
         PromptContentTitle.Text = $"{file.Name} ({file.Category}) — {file.LineCount} lines, {file.CharCount:N0} chars";
         PromptContentBox.Text = file.Content;
+    }
+
+    void CompareToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (CompareToggle.IsChecked == true)
+        {
+            OriginalContentBox.Text = _currentOriginalContent;
+            PromptSingleView.Visibility = Visibility.Collapsed;
+            PromptCompareView.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            PromptSingleView.Visibility = Visibility.Visible;
+            PromptCompareView.Visibility = Visibility.Collapsed;
+        }
     }
 
     void CommitList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
@@ -230,7 +255,6 @@ public partial class MainWindow : Window
         if (PromptFileList.SelectedItem is not PromptFile file) return;
 
         SaveLlmConfig();
-        _llm.Config.ApiKey = ApiKeyBox.Password;
 
         _translateCts?.Cancel();
         _translateCts = new CancellationTokenSource();
@@ -238,15 +262,26 @@ public partial class MainWindow : Window
 
         TranslateButton.IsEnabled = false;
         StopTranslateButton.Visibility = Visibility.Visible;
-        PromptContentBox.Text = "";
         StatusText.Text = $"Translating {file.Name}...";
 
-        var progress = new Progress<string>(text => Dispatcher.Invoke(() => PromptContentBox.Text = text));
+        var sb = new System.Text.StringBuilder();
+        var progress = new Progress<string>(text =>
+        {
+            Dispatcher.Invoke(() =>
+            {
+                TranslatedContentBox.Text = text;
+                if (CompareToggle.IsChecked == true) return;
+                PromptContentBox.Text = text;
+            });
+        });
 
         try
         {
             var result = await _llm.TranslateAsync(file.Content, file.Name, progress, token);
+            TranslatedContentBox.Text = result;
             PromptContentBox.Text = result;
+            CompareToggle.IsEnabled = true;
+            OriginalContentBox.Text = _currentOriginalContent;
             StatusText.Text = $"Translation complete: {file.Name}";
         }
         catch (OperationCanceledException)
@@ -279,7 +314,6 @@ public partial class MainWindow : Window
     async void TestConnectionButton_Click(object sender, RoutedEventArgs e)
     {
         SaveLlmConfig();
-        _llm.Config.ApiKey = ApiKeyBox.Password;
 
         ConfigStatusText.Text = "Testing connection...";
 
