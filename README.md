@@ -4,6 +4,8 @@ A WPF desktop tool for browsing, analyzing, and translating the prompt files use
 
 > Built with [OpenCode](https://opencode.ai) / [GLM 5.1](https://bigmodel.cn) Vibe Coding. Thanks to Zhoumo API.
 
+![Preview](docs/preview.png)
+
 ## Features
 
 - **Prompt File Browser** — View all session and agent prompt files with syntax highlighting and character/line statistics

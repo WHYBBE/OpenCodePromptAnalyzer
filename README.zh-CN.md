@@ -4,6 +4,8 @@
 
 > 使用 [OpenCode](https://opencode.ai) / [GLM 5.1](https://bigmodel.cn) Vibe Coding 而成，感谢 Zhoumo API。
 
+![预览](docs/preview-zh.png)
+
 ## 功能
 
 - **提示词文件浏览器** — 查看所有 session 和 agent 提示词文件，支持语法高亮和字符/行数统计
